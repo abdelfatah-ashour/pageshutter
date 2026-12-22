@@ -6,7 +6,7 @@ import {
 } from './errors.ts';
 import { imageSize } from './image.ts';
 import type { ImageType, ResolvedCapture } from './options.ts';
-import { addStyles, scrollThrough, waitForAssets, waitForCondition } from './ready.ts';
+import { addStyles, drawFinalFrame, scrollThrough, waitForAssets, waitForCondition } from './ready.ts';
 import { applyRequestRules, isPrivateHost } from './security.ts';
 
 export interface CaptureResult {
@@ -103,6 +103,7 @@ async function captureInContext(
 
     setStep('taking the screenshot');
     await assertSize(page, options);
+    await drawFinalFrame(page);
     const shot = {
       type, quality: options.quality, omitBackground: options.omitBackground, animations: 'disabled',
     } as const;

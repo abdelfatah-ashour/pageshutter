@@ -69,3 +69,31 @@ export async function waitForCondition(page: Page, waitFor: ResolvedCapture['wai
   else if (typeof waitFor === 'string') await page.locator(waitFor).first().waitFor({ state: 'visible' });
   else if (waitFor) await page.waitForFunction(waitFor);
 }
+
+/**
+ * Ends running animations, then waits until the browser has drawn the page that way. Playwright ends them too,
+ * but captures straight away, so with several captures at once it can still get the frame from before.
+ */
+export async function drawFinalFrame(page: Page): Promise<void> {
+  await Promise.all(page.frames().map((frame) =>
+    frame.evaluate(async () => {
+      const stop = (root: Document | ShadowRoot): void => {
+        for (const animation of root.getAnimations()) {
+          // Scroll-driven animations have no end to jump to. Their state follows the scroll position.
+          if (!animation.effect || !(animation.timeline instanceof DocumentTimeline)) continue;
+          try {
+            if (Number.isFinite(animation.effect.getComputedTiming().endTime)) animation.finish();
+            else animation.cancel();
+          } catch {
+            // A paused or reversed animation may refuse. It is captured as it is.
+          }
+        }
+        for (const element of root.querySelectorAll('*')) if (element.shadowRoot) stop(element.shadowRoot);
+      };
+      stop(document);
+      // The first callback runs just before the new frame is drawn, the second one after it.
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    }).catch((error: unknown) => {
+      if (frame === page.mainFrame()) throw error; // Other frames may go away at any time.
+    })));
+}
