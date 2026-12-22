@@ -3,7 +3,7 @@
 Render a URL or HTML in headless Chromium and get a PNG, JPEG or WebP back. Node 22.18 or later, ESM only.
 
 ```bash
-npm install pageshutter
+npm install @luffyts/pageshutter
 ```
 
 Installing never downloads a browser. The package uses the first one it finds:
@@ -18,7 +18,7 @@ Playwright's headless Chromium is the better choice for servers: in our tests it
 ## Use
 
 ```js
-import { capture, createCapturer } from 'pageshutter';
+import { capture, createCapturer } from '@luffyts/pageshutter';
 
 // One image. Starts and closes a browser.
 const { buffer, width, height, status } = await capture('https://example.com', {
@@ -33,10 +33,10 @@ await capturer.close();
 ```
 
 ```bash
-npx pageshutter https://example.com -o shot.png --full-page
+npx @luffyts/pageshutter https://example.com -o shot.png --full-page
 ```
 
-Run `npx pageshutter --help` for every flag.
+Run `npx @luffyts/pageshutter --help` for every flag.
 
 A string that starts with `<` is captured as HTML, any other string as a URL. To be explicit, or for HTML that starts
 with text, pass `{ html }` or `{ url }`.

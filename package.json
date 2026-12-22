@@ -1,5 +1,5 @@
 {
-  "name": "pageshutter",
+  "name": "@luffyts/pageshutter",
   "version": "1.0.0",
   "description": "Screenshot a webpage or HTML with headless Chromium and get a PNG, JPEG or WebP image back.",
   "keywords": [
@@ -51,5 +51,8 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/abdelfatah-ashour/pageshutter.git"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
