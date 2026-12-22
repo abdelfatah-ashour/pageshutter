@@ -1,6 +1,16 @@
 # pageshutter
 
-Render a URL or HTML in headless Chromium and get a PNG, JPEG or WebP back. Node 22.18 or later, ESM only.
+**Take website screenshots and convert HTML to an image in Node.js.** Give it a URL or an HTML string and get a PNG, JPEG
+or WebP back, rendered in headless Chromium. Use it from code or from the command line.
+
+- Full-page screenshots, a single element by CSS selector, or a clipped area
+- HTML to PNG, JPEG or WebP, for example for Open Graph (`og:image`) images, cards and reports
+- One reusable browser for many screenshots, with a concurrency limit
+- Dark mode, retina scale, custom headers, cookies and CSS
+- Optional blocking of private network addresses for URLs you don't trust
+- TypeScript types included
+
+Node 22.18 or later, ESM only.
 
 ```bash
 npm install @luffyts/pageshutter
@@ -37,6 +47,22 @@ npx @luffyts/pageshutter https://example.com -o shot.png --full-page
 ```
 
 Run `npx @luffyts/pageshutter --help` for every flag.
+
+### Common tasks
+
+```js
+// Full-page website screenshot, saved as a file
+await capture('https://example.com', { fullPage: true, path: 'page.png' });
+
+// HTML to image: a 1200x630 Open Graph image
+await capture('<body style="display: grid; place-items: center; margin: 0; height: 100vh"><h1>Hello</h1></body>', {
+  viewport: { width: 1200, height: 630 },
+  path: 'og.png',
+});
+
+// Screenshot of one element, at retina resolution
+await capture('https://example.com', { selector: 'p', scale: 2, path: 'text.webp' });
+```
 
 A string that starts with `<` is captured as HTML, any other string as a URL. To be explicit, or for HTML that starts
 with text, pass `{ html }` or `{ url }`.
