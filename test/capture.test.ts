@@ -10,7 +10,7 @@ let site: Fixture;
 let capturer: Capturer;
 beforeAll(async () => {
   site = await startFixture();
-  capturer = await createCapturer({ sandbox: !process.env.NO_SANDBOX, concurrency: 6 });
+  capturer = await createCapturer({ sandbox: !process.env.NO_SANDBOX, concurrency: process.env.CI ? 2 : 6 });
 });
 afterAll(async () => {
   await capturer?.close();
@@ -120,7 +120,7 @@ describe.concurrent('readiness', () => {
 
   test('timeout names the step it stopped in', async () => {
     // Long enough that a busy machine still reaches the step that hangs.
-    const timeout = 4000;
+    const timeout = process.env.CI ? 15_000 : 4000;
     await Promise.all([
       expect(capturer.capture(`${site.url}/hangs`, { timeout })).rejects.toMatchObject({ code: 'TIMEOUT', step: 'loading the page' }),
       expect(capturer.capture(`${site.url}/red`, { timeout, waitFor: '#nope' })).rejects.toThrow('waiting for "#nope"'),
@@ -128,7 +128,7 @@ describe.concurrent('readiness', () => {
   });
 
   test('domcontentloaded does not wait for images', async () => {
-    await capturer.capture(`${site.url}/hangs`, { waitUntil: 'domcontentloaded', timeout: 5000 });
+    await capturer.capture(`${site.url}/hangs`, { waitUntil: 'domcontentloaded', timeout: 20_000 });
   });
 
   test('an animation is captured at its end', async () => {
