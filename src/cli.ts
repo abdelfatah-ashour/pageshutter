@@ -83,10 +83,14 @@ async function main(): Promise<void> {
   }
   const [input, ...extra] = positionals;
   if (!input || extra.length) throw new InvalidOptionsError('Pass exactly one URL. See --help.');
+  if (input.trimStart().startsWith('<')) {
+    throw new InvalidOptionsError('That looks like HTML, but the command line only captures URLs. To capture HTML, call capture() from code.');
+  }
   if (!v.output) throw new InvalidOptionsError('Say where to write the image with -o <file>.');
 
   const waitFor = v['wait-for'];
-  const result = await capture(/^[a-z][a-z\d+.-]*:\/\//i.test(input) ? input : `https://${input}`, {
+  const url = /^[a-z][a-z\d+.-]*:\/\//i.test(input) ? input : `https://${input}`;
+  const result = await capture({ url }, {
     path: v.output,
     type: v.type as ImageType | undefined,
     quality: number(v.quality, 'quality'),
