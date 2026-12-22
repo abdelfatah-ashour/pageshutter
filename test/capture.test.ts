@@ -24,8 +24,10 @@ describe.concurrent('output', () => {
     expect(readPng(shot.buffer)(1000, 700)).toEqual(RED);
   });
 
-  test('captures HTML', async () => {
-    const shot = await capturer.capture({ html: '<body style="background:#0f0">' }, { viewport: { width: 200, height: 100 } });
+  test.each([
+    ['{ html }', { html: '<body style="background:#0f0">' }], ['an HTML string', '<body style="background:#0f0">'],
+  ])('captures %s', async (_name, input) => {
+    const shot = await capturer.capture(input, { viewport: { width: 200, height: 100 } });
     expect(shot).toMatchObject({ width: 200, height: 100 });
     expect(shot.status).toBeUndefined();
     expect(readPng(shot.buffer)(100, 50)).toEqual(GREEN);

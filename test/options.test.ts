@@ -19,11 +19,21 @@ describe('resolveCapture', () => {
     expect(resolveCapture(URL_, { path: 'a.png', type: 'webp' }).type).toBe('webp');
   });
 
+  test.each(['<h1>Hi</h1>', '<!doctype html><p>x', '\n  <p>x', '\uFEFF<p>x', '<a href="https://example.com">x</a>'])('takes %j as HTML', (html) => {
+    expect(resolveCapture(html).target).toEqual({ html });
+  });
+
+  test('takes a string that does not start with a tag as a URL', () => {
+    expect(resolveCapture(`${URL_}/?q=<b>`).target).toEqual({ url: new URL(`${URL_}/?q=<b>`) });
+    expect(() => resolveCapture('Hi <b>you</b>')).toThrow('{ html }');
+  });
+
   test.each<[string, CaptureInput, CaptureOptions]>([
     ['a file URL', 'file:///etc/passwd', {}],
     ['a javascript URL', 'javascript:alert(1)', {}],
     ['a chrome URL', 'chrome://version', {}],
     ['text that is no URL', 'nope', {}],
+    ['HTML passed as { url }', { url: '<p>x' }, {}],
     ['an unknown extension', URL_, { path: 'a.gif' }],
     ['png quality', URL_, { quality: 50 }],
     ['quality above 100', URL_, { type: 'jpeg', quality: 101 }],
@@ -34,6 +44,7 @@ describe('resolveCapture', () => {
     ['an empty clip', URL_, { clip: { x: 0, y: 0, width: 0, height: 5 } }],
     ['a NaN timeout', URL_, { timeout: Number.NaN }],
     ['headers for HTML', { html: '' }, { headers: { a: 'b' } }],
+    ['headers for an HTML string', '<p>x', { headers: { a: 'b' } }],
     ['a cookie without domain for HTML', { html: '' }, { cookies: [{ name: 'a', value: 'b' }] }],
   ])('rejects %s', (_name, input, options) => {
     expect(() => resolveCapture(input, options)).toThrow(expect.objectContaining({ code: 'INVALID_OPTIONS' }));
