@@ -51,6 +51,13 @@ test.each([
   expect(err).not.toContain('    at ');
 });
 
+test.each(['<h1>Hi</h1>', '\n <p>x', 'Hi <b>you</b>'])('explains that %j is not a URL', async (html) => {
+  const { code, err } = await cli(html, '-o', join(dir, 'x.png'));
+  expect(code).toBe(2);
+  expect(err).toMatch(/only captures URLs|Not a valid URL/);
+  expect(err).not.toContain('{ html }'); // That advice only makes sense in code.
+});
+
 test('help and version', async () => {
   expect((await cli('--help')).out).toContain('Usage');
   expect((await cli('--version')).out).toMatch(/^\d+\.\d+\.\d+/);
