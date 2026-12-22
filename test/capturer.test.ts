@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { capture, createCapturer } from '../src/index.ts';
-import { startFixture, type Fixture } from './helpers.ts';
+import { GREEN, readPng, startFixture, type Fixture } from './helpers.ts';
 
 const sandbox = !process.env.NO_SANDBOX;
 let site: Fixture;
@@ -24,6 +24,13 @@ test('100 captures leave no contexts open and respect the concurrency limit', as
   await capturer.close();
   expect(browser.isConnected()).toBe(false);
 }, 180_000); // Takes about 10 seconds with Chrome on a fast machine, and much longer on a busy or slow one.
+
+test('animations are captured at their end even when the browser is busy', async () => {
+  await using capturer = await createCapturer({ sandbox, concurrency: 8 });
+  const shots = await Promise.all(Array.from({ length: 80 }, () =>
+    capturer.capture(`${site.url}/animated`, { viewport: { width: 100, height: 100 } })));
+  expect(shots.filter(({ buffer }) => String(readPng(buffer)(50, 50)) !== String(GREEN))).toHaveLength(0);
+}, 180_000);
 
 test('close waits for captures already asked for, then refuses new ones', async () => {
   const capturer = await createCapturer({ sandbox, concurrency: 1 });
