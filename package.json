@@ -1,0 +1,52 @@
+{
+  "name": "pageshutter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Screenshot a webpage or HTML with headless Chromium and get a PNG, JPEG or WebP image back.",
+  "keywords": [
+    "screenshot",
+    "webpage",
+    "html",
+    "image",
+    "png",
+    "webp",
+    "headless",
+    "chromium"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.18"
+  },
+  "files": [
+    "dist"
+  ],
+  "bin": {
+    "pageshutter": "./dist/cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run build && npm test",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "publint": "^0.3.25",
+    "tsdown": "^0.23.11",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  },
+  "license": "MIT"
+}

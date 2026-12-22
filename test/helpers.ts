@@ -1,0 +1,92 @@
+import http, { type IncomingMessage } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { inflateSync } from 'node:zlib';
+
+const SVG = (colour: string): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="${colour}"/></svg>`;
+
+const PAGES: Record<string, string> = {
+  '/red': '<body style="margin:0;background:#f00"><h1>Red</h1>',
+  '/box': '<body style="margin:0"><div id="box" style="position:absolute;left:50px;top:900px;width:120px;height:80px;background:#00f"></div>',
+  '/lazy': '<body style="margin:0"><div style="height:6000px"></div><img loading="lazy" src="/slow.svg?ms=300" width="100" height="100" style="display:block"><img loading="lazy" src="/blue.svg" style="display:none">',
+  '/scroll-loader': `<body style="margin:0"><div style="height:3000px"></div><div id="late" style="height:100px"></div>
+    <script>new IntersectionObserver((e)=>{if(e[0].isIntersecting)late.style.background='#0f0'}).observe(late)</script>`,
+  '/never-idle': '<body style="margin:0;background:#0f0"><script>setInterval(()=>fetch("/ping?"+Math.random()),50)</script>',
+  '/hangs': '<img src="/never.svg">',
+  '/late-content': '<body style="margin:0"><script>setTimeout(()=>{document.body.innerHTML=\'<div id="done" style="height:800px;background:#0f0">ok</div>\'},300)</script>',
+  '/banner': '<body style="margin:0;background:#0f0"><div class="cookie" style="position:fixed;inset:0;background:#f00"></div>',
+  '/scheme': '<style>body{margin:0;background:#fff}@media(prefers-color-scheme:dark){body{background:#000}}</style>',
+  '/animated': '<style>body{margin:0}@keyframes a{from{background:#f00}to{background:#0f0}}div{height:800px;animation:a 60s forwards}</style><div></div>',
+  // 50px bands whose colour encodes their position, so repeated or missing parts are easy to spot.
+  '/tall': `<body style="margin:0"><script>const n=new URLSearchParams(location.search).get('h')/50;for(let i=0;i<n;i++){
+    const d=document.createElement('div');d.style.cssText='height:50px;background:rgb('+(i%256)+','+(i>>8)*60+',200)';document.body.append(d)}</script>`,
+  '/third-party': '<body style="margin:0"><img src="http://localhost:PORT/blue.svg" style="display:block"><img src="/blue.svg">',
+  '/sub-redirect': '<img src="/redirect?to=http://localhost:PORT/blue.svg">',
+};
+
+export interface Fixture {
+  url: string;
+  port: number;
+  requests: IncomingMessage[];
+  close(): void;
+}
+
+export async function startFixture(): Promise<Fixture> {
+  const requests: IncomingMessage[] = [];
+  const server = http.createServer((req, res) => {
+    requests.push(req);
+    const url = new URL(req.url!, 'http://127.0.0.1');
+    const svg = (colour: string): void => void res.writeHead(200, { 'content-type': 'image/svg+xml' }).end(SVG(colour));
+    if (url.pathname === '/never.svg') return;
+    if (url.pathname === '/slow.svg') return void setTimeout(svg, Number(url.searchParams.get('ms')), '#0f0');
+    if (url.pathname === '/blue.svg') return svg('#00f');
+    if (url.pathname === '/redirect') return void res.writeHead(302, { location: url.searchParams.get('to')! }).end();
+    if (url.pathname === '/echo-cookie') return void res.writeHead(200, { 'content-type': 'text/html' }).end(req.headers.cookie === 'a=b' ? '<body style="background:#0f0">' : 'no');
+    if (url.pathname === '/csp') {
+      res.setHeader('content-security-policy', "default-src 'none'; style-src 'none'");
+      return void res.writeHead(200, { 'content-type': 'text/html' }).end('<body><p>csp</p>');
+    }
+    const page = PAGES[url.pathname]?.replaceAll('PORT', String(port));
+    res.writeHead(page ? 200 : 404, { 'content-type': 'text/html' }).end(page ?? '<body style="background:#f00">Not found');
+  });
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  const { port } = server.address() as AddressInfo;
+  return {
+    url: `http://127.0.0.1:${port}`, port, requests,
+    close: () => { server.close(); server.closeAllConnections(); },
+  };
+}
+
+/** Decodes an 8-bit PNG and returns a function that reads one pixel as [r, g, b, a]. */
+export function readPng(png: Buffer): (x: number, y: number) => number[] {
+  const width = png.readUInt32BE(16);
+  const height = png.readUInt32BE(20);
+  const channels = png[25] === 6 ? 4 : 3;
+  const parts: Buffer[] = [];
+  for (let i = 8; i < png.length; i += 12 + png.readUInt32BE(i)) {
+    if (png.toString('latin1', i + 4, i + 8) === 'IDAT') parts.push(png.subarray(i + 8, i + 8 + png.readUInt32BE(i)));
+  }
+  const raw = inflateSync(Buffer.concat(parts));
+  const stride = width * channels;
+  const out = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)]!;
+    for (let x = 0; x < stride; x++) {
+      const a = x >= channels ? out[y * stride + x - channels]! : 0;
+      const b = y ? out[(y - 1) * stride + x]! : 0;
+      const c = y && x >= channels ? out[(y - 1) * stride + x - channels]! : 0;
+      const p = a + b - c;
+      const [pa, pb, pc] = [Math.abs(p - a), Math.abs(p - b), Math.abs(p - c)];
+      const guess = [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][filter]!;
+      out[y * stride + x] = raw[y * (stride + 1) + 1 + x]! + guess;
+    }
+  }
+  return (x, y) => {
+    const i = y * stride + x * channels;
+    return [out[i]!, out[i + 1]!, out[i + 2]!, channels === 4 ? out[i + 3]! : 255];
+  };
+}
+
+export const GREEN: number[] = [0, 255, 0, 255];
+export const RED: number[] = [255, 0, 0, 255];
+export const BLUE: number[] = [0, 0, 255, 255];
