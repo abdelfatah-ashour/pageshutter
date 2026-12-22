@@ -117,6 +117,12 @@ npm run check
 
 This type-checks, builds and tests. Tests need Chrome or Playwright's Chromium; set `NO_SANDBOX=1` where the sandbox cannot run.
 
+### Release
+
+Change the version with `npm version <new version> --no-git-tag-version` and merge it into `main`. Then tag that commit on
+`main`, for example `v0.1.0`, and push the tag.
+The tag starts `.github/workflows/publish.yml`, which tests the package and publishes it to npm.
+
 ## Licence
 
-[MIT](LICENSE)
+MIT. See the LICENSE file in the package.

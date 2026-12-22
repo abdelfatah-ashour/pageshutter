@@ -1,7 +1,6 @@
 {
   "name": "pageshutter",
   "version": "0.1.0",
-  "private": true,
   "description": "Screenshot a webpage or HTML with headless Chromium and get a PNG, JPEG or WebP image back.",
   "keywords": [
     "screenshot",
@@ -22,7 +21,7 @@
     "dist"
   ],
   "bin": {
-    "pageshutter": "./dist/cli.js"
+    "pageshutter": "dist/cli.js"
   },
   "exports": {
     ".": {
@@ -48,5 +47,9 @@
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/abdelfatah-ashour/pageshutter.git"
+  }
 }
