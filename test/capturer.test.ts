@@ -23,7 +23,7 @@ test('100 captures leave no contexts open and respect the concurrency limit', as
   expect(browser.contexts()).toHaveLength(0);
   await capturer.close();
   expect(browser.isConnected()).toBe(false);
-}, 90_000); // Takes about 10 seconds with Chrome, and much longer on a busy machine.
+}, 180_000); // Takes about 10 seconds with Chrome on a fast machine, and much longer on a busy or slow one.
 
 test('close waits for captures already asked for, then refuses new ones', async () => {
   const capturer = await createCapturer({ sandbox, concurrency: 1 });

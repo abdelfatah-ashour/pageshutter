@@ -1,7 +1,11 @@
 import { defineConfig, type ViteUserConfig } from 'vitest/config';
 
+// Each test file starts its own browser. CI machines are too small to run several at once,
+// and Windows ones are slow to start Chrome.
+const ci = Boolean(process.env.CI);
+const limit = ci ? 90_000 : 30_000;
+
 const config: ViteUserConfig = defineConfig({
-  // Each file launches its own browser, so keep the number of files at once modest.
-  test: { include: ['test/**/*.test.ts'], testTimeout: 30_000, hookTimeout: 30_000, maxWorkers: 4 },
+  test: { include: ['test/**/*.test.ts'], testTimeout: limit, hookTimeout: limit, maxWorkers: ci ? 1 : 4 },
 });
 export default config;
