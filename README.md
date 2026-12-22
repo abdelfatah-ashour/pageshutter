@@ -28,7 +28,7 @@ const { buffer, width, height, status } = await capture('https://example.com', {
 
 // Many images. Starts one browser and reuses it, which is much faster.
 const capturer = await createCapturer({ concurrency: 4 });
-await capturer.capture({ html: '<h1>Hi</h1>' }, { path: 'hi.png' });
+await capturer.capture('<h1>Hi</h1>', { path: 'hi.png' });
 await capturer.close();
 ```
 
@@ -37,6 +37,9 @@ npx pageshutter https://example.com -o shot.png --full-page
 ```
 
 Run `npx pageshutter --help` for every flag.
+
+A string that starts with `<` is captured as HTML, any other string as a URL. To be explicit, or for HTML that starts
+with text, pass `{ html }` or `{ url }`.
 
 ## Options
 
@@ -89,6 +92,8 @@ const capturer = await createCapturer({ blockPrivateNetwork: true });
 All browser traffic then goes through a local proxy that only connects to public addresses, including after redirects.
 It replaces any system proxy. Keep the sandbox on, and still restrict outbound traffic at the network level:
 WebRTC does not go through the proxy.
+
+Pass their input as `{ url }`, not as a plain string, so that it cannot be HTML of their own.
 
 `allowUrl` is for your own rules, such as an allowlist of hosts. Refused requests are never sent, with one exception:
 a redirect target is only known once the browser requests it, so the request may go out, but the capture fails and no

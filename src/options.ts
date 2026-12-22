@@ -3,7 +3,10 @@ import { InvalidOptionsError } from './errors.ts';
 
 export type ImageType = 'png' | 'jpeg' | 'webp';
 
-/** A URL, or HTML to render directly. */
+/**
+ * A URL, or HTML to render directly. A plain string is HTML if it starts with `<`, ignoring leading
+ * whitespace, and a URL otherwise. `{ url }` and `{ html }` say which it is.
+ */
 export type CaptureInput = string | URL | { url: string | URL } | { html: string };
 
 export interface Clip {
@@ -107,14 +110,16 @@ const isPositive = (n: unknown): boolean => typeof n === 'number' && Number.isFi
 const isPositiveInt = (n: unknown): boolean => isPositive(n) && Number.isInteger(n);
 
 function resolveTarget(input: CaptureInput): ResolvedCapture['target'] {
+  // No valid URL starts with `<`, so this never mistakes one for HTML.
+  if (typeof input === 'string' && input.trimStart().startsWith('<')) return { html: input };
   if (typeof input === 'object' && input !== null && 'html' in input) {
     check(typeof input.html === 'string', '`html` must be a string.');
     return { html: input.html };
   }
   const raw = typeof input === 'object' && input !== null && 'url' in input ? input.url : input;
-  check(typeof raw === 'string' || raw instanceof URL, 'Pass a URL or { html }.');
+  check(typeof raw === 'string' || raw instanceof URL, 'Pass a URL, an HTML string or { html }.');
   const url = URL.parse(String(raw));
-  check(url, `Not a valid URL: ${String(raw)}`);
+  check(url, `Not a valid URL: ${String(raw)}${typeof input === 'string' ? '. To capture HTML that does not start with "<", pass { html }.' : ''}`);
   check(
     url.protocol === 'http:' || url.protocol === 'https:',
     `Only http and https URLs can be captured, not ${url.protocol}`,
