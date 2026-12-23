@@ -27,17 +27,75 @@ export async function printPdf(
   page: Page, options: ResolvedCapture,
 ): Promise<{ buffer: Buffer; width: number; height: number; pages: number }> {
   const { format, landscape, margin, media, viewport } = options;
-  const { width, height, contentWidth } = paperSize(options);
+  const { width, height, contentWidth, contentHeight } = paperSize(options);
   // Chromium lays a page out at the width of the paper. Scaling it makes that the viewport width instead,
   // so the page has the same layout as on screen.
   let scale = 1;
   if (media === 'screen') {
     await keepScreenLayout(page);
+    await keepHiddenPartsInside(page, contentHeight * (viewport.width / contentWidth));
     const layoutWidth = Math.max(viewport.width, await scrollableWidth(page) / MAX_SHRINK);
     scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, contentWidth / layoutWidth));
   }
   const buffer = fixEffectsForMac(await page.pdf({ format, landscape, margin, scale, printBackground: true }));
   return { buffer, width: Math.round(width), height: Math.round(height), pages: pageCount(buffer) };
+}
+
+/**
+ * Chromium shrinks a page until everything on it fits the paper. For elements with an absolute position it gets this
+ * wrong: it counts them even where a box hides them, such as the later slides of a carousel, and without the transforms
+ * of the elements around them, such as those that centre something. It does not look into a box that cannot be split
+ * over pages, so this makes boxes around such elements like that. They have to fit on a page, which is `maxHeight` high.
+ */
+async function keepHiddenPartsInside(page: Page, maxHeight: number): Promise<void> {
+  await page.evaluate((maxHeight) => {
+    const { body } = document;
+    const edge = innerWidth + 1;
+    const contains = (style: CSSStyleDeclaration): boolean => style.position !== 'static' || style.containerType !== 'normal'
+      || [style.transform, style.translate, style.scale, style.rotate, style.filter, style.perspective].some((value) => value !== 'none')
+      || /layout|paint|strict|content/.test(style.contain) || /transform|filter|perspective/.test(style.willChange);
+    /** The element that an absolute position counts from. */
+    const container = (element: Element): Element | null => {
+      let parent = element.parentElement;
+      while (parent && parent !== body && !contains(getComputedStyle(parent))) parent = parent.parentElement;
+      return parent;
+    };
+    /** Distance to the left edge of the page, without any transforms. */
+    const left = (element: Element | null): number => {
+      if (element instanceof HTMLElement) return element.offsetLeft + (element.offsetParent ? left(element.offsetParent) + element.offsetParent.clientLeft : 0);
+      return element ? left(container(element)) + (parseFloat(getComputedStyle(element).left) || 0) : 0; // An SVG image
+    };
+
+    const boxes = new Set<HTMLElement>();
+    for (const element of body?.querySelectorAll('*') ?? []) {
+      const style = getComputedStyle(element);
+      if (style.position !== 'absolute' || element.getClientRects().length === 0) continue;
+      const { right } = element.getBoundingClientRect();
+      const width = element instanceof HTMLElement && style.overflowX === 'visible' ? element.scrollWidth : parseFloat(style.width);
+      if (Math.max(right, left(element) + width) <= edge) continue;
+
+      // Go up to the box that hides the element. The ones after the last absolute position can hold all of it.
+      let holders: Element[] = [];
+      let hidden = false;
+      for (let at: Element | null = element; at && at !== body && !hidden;) {
+        const { position, overflowX } = getComputedStyle(at);
+        hidden = at !== element && overflowX !== 'visible' && at.getBoundingClientRect().right <= edge;
+        if (hidden || position !== 'absolute') holders.push(at);
+        else holders = [];
+        at = position === 'absolute' ? container(at) : at.parentElement;
+      }
+      if (!hidden && right > edge) continue; // It really sticks out, so the page has to shrink.
+      const box = holders.findLast((holder): holder is HTMLElement => holder instanceof HTMLElement
+        && holder.offsetHeight <= maxHeight && !/^(inline|contents|table.*)$/.test(getComputedStyle(holder).display));
+      if (box) boxes.add(box);
+    }
+
+    const sizes = [...boxes].map((box) => ({ box, width: getComputedStyle(box).width, height: getComputedStyle(box).height }));
+    for (const { box, width, height } of sizes) {
+      const styles = { contain: 'size', width, 'min-width': width, 'max-width': width, height, 'min-height': height, 'max-height': height };
+      for (const [name, value] of Object.entries(styles)) box.style.setProperty(name, value, 'important');
+    }
+  }, maxHeight);
 }
 
 /** How wide the page is, including what can be scrolled to, but not what the page hides. */

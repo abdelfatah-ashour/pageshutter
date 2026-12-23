@@ -32,6 +32,13 @@ const PAGES: Record<string, string> = {
   // Sites park skip links and closed menus just outside the window.
   '/parked': `<body style="margin:0"><a style="position:fixed;left:100%;top:0;width:200px;height:50px;background:#f00">PARKED</a>
     <div style="width:640px;height:100px;background:#00f"></div>`,
+  // A carousel whose later slides are out of sight, below a box that is half of the window wide.
+  '/carousel': `<body style="margin:0"><div style="width:640px;height:100px;background:#00f"></div><div style="overflow:auto;display:flex">
+    ${`<div style="position:relative;flex:none;width:700px;height:200px"><div style="position:absolute;left:0;width:690px;height:200px;background:#f00"></div></div>`.repeat(4)}</div>`,
+  // A decoration that is centred in another one, each with a transform.
+  '/centred': `<style>body{margin:0}.c{position:absolute;left:50%;top:50%;width:900px;height:200px;transform:translate(-50%,-50%)}</style>
+    <div style="width:640px;height:100px;background:#00f"></div>
+    <div style="position:relative;height:200px"><div class="c"><div class="c"><div class="c" style="background:#f00"></div></div></div></div>`,
   // A table that is wider than the window, which can be scrolled to.
   '/wide': '<body style="margin:0"><div style="width:3840px;height:300px;background:linear-gradient(90deg,#00f 50%,#f00 50%)"></div>',
   // A sidebar as tall as the window, whose own content is scrolled down to item 41.

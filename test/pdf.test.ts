@@ -70,6 +70,13 @@ describe.concurrent('pdf output', () => {
     expect((await pdf.draw(1, 1280))(630, 50)).toEqual(BLUE);
   });
 
+  test.each([['/carousel', 10], ['/centred', 200]])('%s: what does not stick out on screen does not shrink the page', async (path, left) => {
+    const pixel = await (await readPdf((await capturer.capture(site.url + path, { type: 'pdf' })).buffer)).draw(1, 1280);
+    expect(pixel(630, 50)).toEqual(BLUE);
+    expect(pixel(650, 50)).not.toEqual(BLUE);
+    for (const x of [left, 640, 1080]) expect(pixel(x, 200)).toEqual(RED);
+  });
+
   test('a page that is wider than the window is shrunk until all of it fits', async () => {
     const pixel = await (await readPdf((await capturer.capture(`${site.url}/wide`, { type: 'pdf' })).buffer)).draw(1, 1280);
     for (const x of [5, 630]) expect(pixel(x, 50)).toEqual(BLUE);
