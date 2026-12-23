@@ -111,6 +111,7 @@ async function captureInContext(
     const answer = response ? { status: response.status(), url: page.url() } : {};
     if (type === 'pdf') {
       setStep('writing the PDF');
+      await drawFinalFrame(page);
       const pdf = await printPdf(page, options);
       await rules.settle();
       return { ...pdf, type, ...answer };

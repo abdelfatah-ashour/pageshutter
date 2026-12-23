@@ -52,6 +52,30 @@ describe.concurrent('pdf output', () => {
     }
   });
 
+  test('an animation is exported at its end', async () => {
+    const pixel = await (await readPdf((await capturer.capture(`${site.url}/animated`, { type: 'pdf' })).buffer)).draw(1, 1280);
+    expect(pixel(50, 50)).toEqual(GREEN);
+  });
+
+  test('a right-to-left page is not shifted or cut off', async () => {
+    const pixel = await (await readPdf((await capturer.capture(`${site.url}/rtl`, { type: 'pdf' })).buffer)).draw(1, 1280);
+    expect(pixel(1030, 100)).toEqual(BLUE); // The box covers 980 to 1080.
+    expect(pixel(970, 100)).not.toEqual(BLUE);
+    expect(pixel(1090, 100)).not.toEqual(BLUE);
+  });
+
+  test('a fixed element outside the window stays out of the PDF and does not shrink the page', async () => {
+    const pdf = await readPdf((await capturer.capture(`${site.url}/parked`, { type: 'pdf' })).buffer);
+    expect(await pdf.text(1)).not.toContain('PARKED');
+    expect((await pdf.draw(1, 1280))(630, 50)).toEqual(BLUE);
+  });
+
+  test('a box that is scrolled down shows the same part as on screen', async () => {
+    const pdf = await readPdf((await capturer.capture(`${site.url}/sidebar`, { type: 'pdf' })).buffer);
+    const items = (await pdf.text(1)).split(' ');
+    expect([items[0], items.at(-1)]).toEqual(['item41', 'item60']); // 20 items of 40px fit in the 800px high window.
+  });
+
   test('lays the page out at the viewport width and fits it to the paper', async () => {
     const pdf = await readPdf((await capturer.capture(`${site.url}/responsive`, { type: 'pdf' })).buffer);
     expect(await pdf.text(1)).toBe('desktop');

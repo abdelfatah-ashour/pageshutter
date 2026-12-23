@@ -136,6 +136,11 @@ describe.concurrent('readiness', () => {
     expect(readPng(buffer)(50, 50)).toEqual(GREEN);
   });
 
+  test('a frame that is out of sight does not hold up the capture', async () => {
+    const { buffer } = await capturer.capture(`${site.url}/frame-below`, { timeout: 15_000 });
+    expect(readPng(buffer)(50, 50)).toEqual(GREEN);
+  });
+
   test('an unreachable site is a navigation error', async () => {
     await expect(capturer.capture('http://127.0.0.1:1/')).rejects.toMatchObject({ code: 'NAVIGATION_FAILED' });
   });

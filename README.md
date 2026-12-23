@@ -119,6 +119,8 @@ printed at its real size. An A4 page cannot be laid out narrower than 397 pixels
 With `media: 'print'` the page gets its print styles and is laid out at the width of the paper, like printing from Chrome.
 Elements with `position: fixed` are then repeated on every page. With `screen` they appear once, where they are on screen.
 
+A height of `100vh` is a whole sheet of paper in a PDF, so sections that fill the window become taller.
+
 Start a new page where you want one with the CSS `break-before: page`, and keep an element in one piece with
 `break-inside: avoid`. You can add both with the `css` option.
 

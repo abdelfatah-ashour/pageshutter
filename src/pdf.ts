@@ -28,36 +28,53 @@ export async function printPdf(
   // Chromium lays a page out at the width of the paper. Scaling it makes that the viewport width instead,
   // so the page has the same layout as on screen.
   const scale = media === 'print' ? 1 : Math.min(MAX_SCALE, contentWidth / viewport.width);
-  if (media === 'screen') await pinFixedElements(page);
+  if (media === 'screen') await keepScreenLayout(page);
   const buffer = await page.pdf({ format, landscape, margin, scale, printBackground: true });
   return { buffer, width: Math.round(width), height: Math.round(height), pages: pageCount(buffer) };
 }
 
 /**
- * Chromium prints `position: fixed` elements on every page, on top of the text there. This keeps each one where it is
- * on screen, so it appears once. Print styles are left alone, since repeating a header can be their intention.
+ * Printing changes parts of the layout, even with screen styles. This fixes them in place as they are on screen.
+ * Print styles are left alone, since there repeating a fixed header can be the intention.
  */
-async function pinFixedElements(page: Page): Promise<void> {
+async function keepScreenLayout(page: Page): Promise<void> {
   await page.evaluate(() => {
+    const set = (element: HTMLElement, styles: Record<string, string>): void => {
+      for (const [name, value] of Object.entries(styles)) element.style.setProperty(name, value, 'important');
+    };
     const fixed: { element: HTMLElement; before: DOMRect }[] = [];
+    const scrolled: { element: HTMLElement; height: string }[] = [];
     const find = (root: Document | ShadowRoot): void => {
       for (const element of root.querySelectorAll<HTMLElement>('*')) {
         if (element.shadowRoot) find(element.shadowRoot);
-        if (getComputedStyle(element).position === 'fixed' && element.getClientRects().length > 0) {
-          fixed.push({ element, before: element.getBoundingClientRect() });
-        }
+        const { position, height } = getComputedStyle(element);
+        if (position === 'fixed' && element.getClientRects().length > 0) fixed.push({ element, before: element.getBoundingClientRect() });
+        if (element.scrollTop > 0 && element !== document.scrollingElement) scrolled.push({ element, height });
       }
     };
     find(document);
+
+    // `100vh` is a whole sheet of paper in print. A taller box would show another part of its content.
+    for (const { element, height } of scrolled) set(element, { height, 'min-height': height, 'max-height': height });
+
+    // Fixed elements are printed on every page, on top of the text there. Keep each one where it is, so it appears once.
     for (const { element, before } of fixed) {
-      const set = (styles: Record<string, string>): void => {
-        for (const [name, value] of Object.entries(styles)) element.style.setProperty(name, value, 'important');
-      };
+      if (before.right <= 0 || before.bottom <= 0 || before.left >= innerWidth || before.top >= innerHeight) {
+        set(element, { display: 'none' }); // It is out of sight, and would make the page wider.
+        continue;
+      }
       const { width, height } = getComputedStyle(element);
-      set({ transition: 'none', position: 'absolute', inset: '0 auto auto 0', margin: '0', width, height });
+      set(element, { transition: 'none', position: 'absolute', inset: '0 auto auto 0', margin: '0', width, height });
       // The new position counts from the nearest positioned parent, so measure how far off it is.
       const after = element.getBoundingClientRect();
-      set({ left: `${before.x - after.x}px`, top: `${before.y - after.y}px` });
+      set(element, { left: `${before.x - after.x}px`, top: `${before.y - after.y}px` });
+    }
+
+    // Chromium shifts a scaled page to the side if its root is right-to-left. The body can be, and passes it on.
+    const { documentElement: html, body } = document;
+    if (body && getComputedStyle(html).direction === 'rtl') {
+      set(body, { direction: getComputedStyle(body).direction });
+      set(html, { direction: 'ltr' });
     }
   });
 }

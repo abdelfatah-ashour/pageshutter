@@ -70,13 +70,16 @@ export async function waitForCondition(page: Page, waitFor: ResolvedCapture['wai
   else if (waitFor) await page.waitForFunction(waitFor);
 }
 
+/** How long to wait for a frame inside the page. Chromium does not draw one that is out of sight until it is scrolled to. */
+const FRAME_LIMIT = 1000;
+
 /**
  * Ends running animations, then waits until the browser has drawn the page that way. Playwright ends them too,
  * but captures straight away, so with several captures at once it can still get the frame from before.
  */
 export async function drawFinalFrame(page: Page): Promise<void> {
-  await Promise.all(page.frames().map((frame) =>
-    frame.evaluate(async () => {
+  await Promise.all(page.frames().map((frame) => {
+    const drawn = frame.evaluate(async () => {
       const stop = (root: Document | ShadowRoot): void => {
         for (const animation of root.getAnimations()) {
           // Scroll-driven animations have no end to jump to. Their state follows the scroll position.
@@ -93,7 +96,9 @@ export async function drawFinalFrame(page: Page): Promise<void> {
       stop(document);
       // The first callback runs just before the new frame is drawn, the second one after it.
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    }).catch((error: unknown) => {
-      if (frame === page.mainFrame()) throw error; // Other frames may go away at any time.
-    })));
+    });
+    if (frame === page.mainFrame()) return drawn;
+    // Other frames may also go away at any time.
+    return Promise.race([drawn.catch(() => {}), new Promise<void>((resolve) => setTimeout(resolve, FRAME_LIMIT))]);
+  }));
 }

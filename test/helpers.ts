@@ -27,6 +27,16 @@ const PAGES: Record<string, string> = {
   '/fixed': `<style>body{margin:0;position:relative}#in{padding:0 200px}.bar{position:fixed;left:0;right:0;height:60px;background:#f00}p{margin:0;height:50px}</style>
     <div id="in"><div class="bar" style="top:0">HEADER</div><div class="bar" style="bottom:0;background:#00f">COOKIES</div></div><div style="height:60px"></div>
     <script>for(let i=1;i<=100;i++)document.write('<p>line'+i+'</p>')</script>`,
+  // The box is 200px from the right edge, where a right-to-left page starts.
+  '/rtl': '<html dir="rtl"><body style="margin:0"><p>مرحبا</p><div style="margin-right:200px;width:100px;height:100px;background:#00f"></div>',
+  // Sites park skip links and closed menus just outside the window.
+  '/parked': `<body style="margin:0"><a style="position:fixed;left:100%;top:0;width:200px;height:50px;background:#f00">PARKED</a>
+    <div style="width:640px;height:100px;background:#00f"></div>`,
+  // A sidebar as tall as the window, whose own content is scrolled down to item 41.
+  '/sidebar': `<!doctype html><body style="margin:0"><div id="side" style="height:100vh;overflow:auto"></div>
+    <script>for(let i=1;i<=100;i++)side.innerHTML+='<div style="height:40px">item'+i+'</div>';side.scrollTop=1600</script>`,
+  // A frame from another site that is out of sight, so Chromium does not draw it.
+  '/frame-below': '<body style="margin:0;background:#0f0"><div style="height:5000px"></div><iframe src="http://localhost:PORT/red"></iframe>',
   '/animated': '<style>body{margin:0}@keyframes a{from{background:#f00}to{background:#0f0}}div{height:800px;animation:a 60s forwards}</style><div></div>',
   // 50px bands whose colour encodes their position, so repeated or missing parts are easy to spot.
   '/tall': `<body style="margin:0"><script>const n=new URLSearchParams(location.search).get('h')/50;for(let i=0;i<n;i++){
