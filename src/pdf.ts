@@ -20,6 +20,8 @@ export function paperSize({ format, landscape, margin }: Pick<ResolvedCapture, '
 /** How far Chromium can shrink or enlarge a page when printing. */
 export const MIN_SCALE = 0.1;
 const MAX_SCALE = 2;
+/** Chromium shrinks a page that is too wide for the paper, but never by more than this. What still sticks out is cut off. */
+const MAX_SHRINK = 1.5;
 
 export async function printPdf(
   page: Page, options: ResolvedCapture,
@@ -28,10 +30,25 @@ export async function printPdf(
   const { width, height, contentWidth } = paperSize(options);
   // Chromium lays a page out at the width of the paper. Scaling it makes that the viewport width instead,
   // so the page has the same layout as on screen.
-  const scale = media === 'print' ? 1 : Math.min(MAX_SCALE, contentWidth / viewport.width);
-  if (media === 'screen') await keepScreenLayout(page);
+  let scale = 1;
+  if (media === 'screen') {
+    await keepScreenLayout(page);
+    const layoutWidth = Math.max(viewport.width, await scrollableWidth(page) / MAX_SHRINK);
+    scale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, contentWidth / layoutWidth));
+  }
   const buffer = fixEffectsForMac(await page.pdf({ format, landscape, margin, scale, printBackground: true }));
   return { buffer, width: Math.round(width), height: Math.round(height), pages: pageCount(buffer) };
+}
+
+/** How wide the page is, including what can be scrolled to, but not what the page hides. */
+function scrollableWidth(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const { documentElement: html, body } = document;
+    // The window takes the value of the body if the root has none.
+    const own = getComputedStyle(html).overflowX;
+    const overflow = own === 'visible' && body ? getComputedStyle(body).overflowX : own;
+    return /hidden|clip/.test(overflow) ? innerWidth : html.scrollWidth;
+  });
 }
 
 /**

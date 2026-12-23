@@ -32,6 +32,8 @@ const PAGES: Record<string, string> = {
   // Sites park skip links and closed menus just outside the window.
   '/parked': `<body style="margin:0"><a style="position:fixed;left:100%;top:0;width:200px;height:50px;background:#f00">PARKED</a>
     <div style="width:640px;height:100px;background:#00f"></div>`,
+  // A table that is wider than the window, which can be scrolled to.
+  '/wide': '<body style="margin:0"><div style="width:3840px;height:300px;background:linear-gradient(90deg,#00f 50%,#f00 50%)"></div>',
   // A sidebar as tall as the window, whose own content is scrolled down to item 41.
   '/sidebar': `<!doctype html><body style="margin:0"><div id="side" style="height:100vh;overflow:auto"></div>
     <script>for(let i=1;i<=100;i++)side.innerHTML+='<div style="height:40px">item'+i+'</div>';side.scrollTop=1600</script>`,

@@ -70,6 +70,12 @@ describe.concurrent('pdf output', () => {
     expect((await pdf.draw(1, 1280))(630, 50)).toEqual(BLUE);
   });
 
+  test('a page that is wider than the window is shrunk until all of it fits', async () => {
+    const pixel = await (await readPdf((await capturer.capture(`${site.url}/wide`, { type: 'pdf' })).buffer)).draw(1, 1280);
+    for (const x of [5, 630]) expect(pixel(x, 50)).toEqual(BLUE);
+    for (const x of [650, 1275]) expect(pixel(x, 50)).toEqual(RED);
+  });
+
   test('a box that is scrolled down shows the same part as on screen', async () => {
     const pdf = await readPdf((await capturer.capture(`${site.url}/sidebar`, { type: 'pdf' })).buffer);
     const items = (await pdf.text(1)).split(' ');
