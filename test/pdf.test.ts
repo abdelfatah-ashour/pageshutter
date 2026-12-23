@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { createCapturer, type Capturer } from '../src/index.ts';
 import { BLUE, GREEN, RED, startFixture, type Fixture } from './helpers.ts';
-import { readPdf } from './read-pdf.ts';
+import { drawOnMac, readPdf } from './read-pdf.ts';
 
 let site: Fixture;
 let capturer: Capturer;
@@ -74,6 +74,23 @@ describe.concurrent('pdf output', () => {
     const pdf = await readPdf((await capturer.capture(`${site.url}/sidebar`, { type: 'pdf' })).buffer);
     const items = (await pdf.text(1)).split(' ');
     expect([items[0], items.at(-1)]).toEqual(['item41', 'item60']); // 20 items of 40px fit in the 800px high window.
+  });
+
+  test.runIf(process.platform === 'darwin')('macOS draws shadows, masks and gradients as on screen', async () => {
+    const { buffer } = await capturer.capture(`${site.url}/effects`, { type: 'pdf' });
+    const pixel = drawOnMac(buffer, 1810); // 1280 pixels wide
+    const near = (x: number, y: number, colour: number[]): void => {
+      const actual = pixel(x, y);
+      const off = Math.max(...colour.map((value, i) => Math.abs(value - actual[i]!)));
+      expect(off, `${x},${y} is ${actual}`).toBeLessThanOrEqual(40);
+    };
+    near(400, 700, BLUE);
+    near(400, 806, [140, 140, 140, 255]); // The shadow is half as dark at the edge of the box, and fades out.
+    near(400, 855, [255, 255, 255, 255]);
+    near(850, 650, RED);
+    near(850, 750, BLUE);
+    near(950, 650, [255, 255, 255, 255]);
+    near(950, 750, [255, 255, 255, 255]);
   });
 
   test('lays the page out at the viewport width and fits it to the paper', async () => {

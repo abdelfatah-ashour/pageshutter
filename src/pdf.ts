@@ -1,5 +1,6 @@
 import type { Page } from 'playwright-core';
 import type { PaperFormat, ResolvedCapture } from './options.ts';
+import { fixEffectsForMac } from './pdf-effects.ts';
 
 /** Portrait paper sizes in inches, as Playwright defines them. */
 export const PAPER: Record<PaperFormat, readonly [width: number, height: number]> = {
@@ -29,7 +30,7 @@ export async function printPdf(
   // so the page has the same layout as on screen.
   const scale = media === 'print' ? 1 : Math.min(MAX_SCALE, contentWidth / viewport.width);
   if (media === 'screen') await keepScreenLayout(page);
-  const buffer = await page.pdf({ format, landscape, margin, scale, printBackground: true });
+  const buffer = fixEffectsForMac(await page.pdf({ format, landscape, margin, scale, printBackground: true }));
   return { buffer, width: Math.round(width), height: Math.round(height), pages: pageCount(buffer) };
 }
 

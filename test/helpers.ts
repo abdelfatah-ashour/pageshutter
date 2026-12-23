@@ -37,6 +37,10 @@ const PAGES: Record<string, string> = {
     <script>for(let i=1;i<=100;i++)side.innerHTML+='<div style="height:40px">item'+i+'</div>';side.scrollTop=1600</script>`,
   // A frame from another site that is out of sight, so Chromium does not draw it.
   '/frame-below': '<body style="margin:0;background:#0f0"><div style="height:5000px"></div><iframe src="http://localhost:PORT/red"></iframe>',
+  // A blurred shadow, and a gradient of which the mask hides the right half. Both are away from the corner of the page.
+  '/effects': `<style>body{margin:0}div{position:absolute;top:600px;width:200px;height:200px}</style>
+    <div style="left:300px;background:#00f;box-shadow:0 0 60px #000"></div>
+    <div style="left:800px;background:linear-gradient(red 50%,#00f 50%);mask:linear-gradient(90deg,#000 50%,transparent 50%)"></div>`,
   '/animated': '<style>body{margin:0}@keyframes a{from{background:#f00}to{background:#0f0}}div{height:800px;animation:a 60s forwards}</style><div></div>',
   // 50px bands whose colour encodes their position, so repeated or missing parts are easy to spot.
   '/tall': `<body style="margin:0"><script>const n=new URLSearchParams(location.search).get('h')/50;for(let i=0;i<n;i++){

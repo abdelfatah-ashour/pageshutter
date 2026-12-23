@@ -1,6 +1,10 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { readPng } from './helpers.ts';
 
 const assets = dirname(createRequire(import.meta.url).resolve('pdfjs-dist/package.json'));
 
@@ -53,4 +57,23 @@ export async function readPdf(pdf: Buffer): Promise<PdfReader> {
     },
     close: () => task.destroy(),
   };
+}
+
+/** Draws the first page `height` pixels high with the PDF renderer of macOS, which Preview and Safari use. Only works on a Mac. */
+export function drawOnMac(pdf: Buffer, height: number): (x: number, y: number) => number[] {
+  const folder = mkdtempSync(join(tmpdir(), 'pageshutter-'));
+  try {
+    const [from, to] = [join(folder, 'page.pdf'), join(folder, 'page.png')];
+    writeFileSync(from, pdf);
+    const colours = '/System/Library/ColorSync/Profiles/sRGB Profile.icc'; // Otherwise it uses those of the display.
+    execFileSync('sips', ['-s', 'format', 'png', '--matchTo', colours, '--resampleHeight', String(height), from, '--out', to], { stdio: 'ignore' });
+    const pixel = readPng(readFileSync(to));
+    // Paper without anything on it is transparent.
+    return (x, y) => {
+      const [r, g, b, a] = pixel(x, y) as [number, number, number, number];
+      return [...[r, g, b].map((value) => Math.round((value * a) / 255 + 255 - a)), 255];
+    };
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
 }
