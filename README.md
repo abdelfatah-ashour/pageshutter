@@ -1,10 +1,11 @@
 # pageshutter
 
-**Take website screenshots and convert HTML to an image in Node.js.** Give it a URL or an HTML string and get a PNG, JPEG
-or WebP back, rendered in headless Chromium. Use it from code or from the command line.
+**Take website screenshots and convert HTML to an image or PDF in Node.js.** Give it a URL or an HTML string and get a
+PNG, JPEG, WebP or PDF back, rendered in headless Chromium. Use it from code or from the command line.
 
 - Full-page screenshots, a single element by CSS selector, or a clipped area
 - HTML to PNG, JPEG or WebP, for example for Open Graph (`og:image`) images, cards and reports
+- Web pages and HTML to PDF, looking as they do on screen, with real text and working links
 - One reusable browser for many screenshots, with a concurrency limit
 - Dark mode, retina scale, custom headers, cookies and CSS
 - Optional blocking of private network addresses for URLs you don't trust
@@ -30,13 +31,13 @@ Playwright's headless Chromium is the better choice for servers: in our tests it
 ```js
 import { capture, createCapturer } from '@luffyts/pageshutter';
 
-// One image. Starts and closes a browser.
+// One capture. Starts and closes a browser.
 const { buffer, width, height, status } = await capture('https://example.com', {
   fullPage: true,
   type: 'webp',
 });
 
-// Many images. Starts one browser and reuses it, which is much faster.
+// Many captures. Starts one browser and reuses it, which is much faster.
 const capturer = await createCapturer({ concurrency: 4 });
 await capturer.capture('<h1>Hi</h1>', { path: 'hi.png' });
 await capturer.close();
@@ -62,6 +63,9 @@ await capture('<body style="display: grid; place-items: center; margin: 0; heigh
 
 // Screenshot of one element, at retina resolution
 await capture('https://example.com', { selector: 'p', scale: 2, path: 'text.webp' });
+
+// Web page to PDF, on A4 paper with a margin
+await capture('https://example.com', { path: 'page.pdf', margin: '1cm' });
 ```
 
 A string that starts with `<` is captured as HTML, any other string as a URL. To be explicit, or for HTML that starts
@@ -71,9 +75,9 @@ with text, pass `{ html }` or `{ url }`.
 
 | Option | Default | |
 |---|---|---|
-| `type` | from `path`, or `png` | `png`, `jpeg` or `webp` |
+| `type` | from `path`, or `png` | `png`, `jpeg`, `webp` or `pdf` |
 | `quality` | jpeg 80, webp 100 | 0-100. WebP is lossless at 100 |
-| `path` | | Also write the image to this file |
+| `path` | | Also write the result to this file |
 | `omitBackground` | `false` | Keep transparency. Not for jpeg |
 | `viewport` | 1280x800 | Window size in CSS pixels |
 | `scale` | 1 | Output pixels per CSS pixel |
@@ -90,10 +94,38 @@ with text, pass `{ html }` or `{ url }`.
 | `hide` | | Selectors to remove from the layout |
 | `allowUrl` | | `(url) => boolean`, called for every request |
 
+Only for `pdf`:
+
+| Option | Default | |
+|---|---|---|
+| `format` | `A4` | `A0` to `A6`, `Letter`, `Legal`, `Tabloid` or `Ledger` |
+| `landscape` | `false` | Turn the paper on its side |
+| `margin` | 0 | Blank edge of every page: `'1cm'`, `'0.5in'`, `20` (pixels), or `{ top, right, bottom, left }` |
+| `media` | `screen` | `screen` or `print` styles. See [PDF](#pdf) |
+
 `createCapturer()` takes `concurrency` (4), `executablePath`, `sandbox` (`true`) and `blockPrivateNetwork` (`false`).
 `capture()` accepts the last three next to its other options.
 
-The result is `{ buffer, type, width, height, status, url }`. Error pages are captured like any other page, so check `status`.
+The result is `{ buffer, type, width, height, pages, status, url }`. `pages` is only there for a PDF. Error pages are captured like any other page, so check `status`.
+
+## PDF
+
+A PDF always has the whole page, so `selector`, `clip`, `quality` and `omitBackground` do not work with it.
+
+By default it looks like the image would: backgrounds are included, and the page is laid out at the width of `viewport`
+and shrunk to fit the paper. For larger text, use a narrower viewport. At `{ width: 794, height: 1123 }` an A4 page is
+printed at its real size. An A4 page cannot be laid out narrower than 397 pixels.
+
+With `media: 'print'` the page gets its print styles and is laid out at the width of the paper, like printing from Chrome.
+Elements with `position: fixed` are then repeated on every page. With `screen` they appear once, where they are on screen.
+
+Start a new page where you want one with the CSS `break-before: page`, and keep an element in one piece with
+`break-inside: avoid`. You can add both with the `css` option.
+
+Long documents work: the tests export 100 pages. Raise `timeout` if yours take longer than 30 seconds. Content that loads
+while scrolling is included for the first 200,000 pixels, about 110 A4 pages in the default window.
+
+Chromium does not print `backdrop-filter`.
 
 ## Good to know
 
@@ -102,7 +134,7 @@ Use `waitFor` with a selector that only exists once the content is there.
 
 **Very tall pages.** Chromium repeats the start of the page in images longer than 16384 pixels (16383 for WebP).
 Such captures fail with `IMAGE_TOO_LARGE`. The limit counts output pixels, so at `scale: 2` it is 8192 CSS pixels.
-Use `clip` to capture a tall page in parts.
+Use `clip` to capture a tall page in parts, or export a PDF, which has no such limit.
 
 **Tall PNGs are slow.** JPEG encodes much faster.
 

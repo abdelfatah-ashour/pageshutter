@@ -38,7 +38,7 @@ export async function scrollThrough(page: Page, maxHeight: number): Promise<void
 }
 
 /** Waits for fonts and for every image that will be in the picture, whether it loads or fails. */
-export async function waitForAssets(page: Page, { fullPage, clip, selector }: ResolvedCapture): Promise<void> {
+export async function waitForAssets(page: Page, { type, fullPage, clip, selector }: ResolvedCapture): Promise<void> {
   await page.evaluate(
     async ({ everything, selector }) => {
       const scope = selector ? document.querySelector(selector) : null;
@@ -60,7 +60,7 @@ export async function waitForAssets(page: Page, { fullPage, clip, selector }: Re
       );
       await document.fonts.ready;
     },
-    { everything: Boolean(fullPage || clip), selector },
+    { everything: Boolean(fullPage || clip || type === 'pdf'), selector },
   );
 }
 

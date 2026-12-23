@@ -5,16 +5,19 @@ import {
   BlockedUrlError, CaptureError, CaptureTimeoutError, ImageTooLargeError, NavigationError,
 } from './errors.ts';
 import { imageSize } from './image.ts';
-import type { ImageType, ResolvedCapture } from './options.ts';
+import type { CaptureType, ImageType, ResolvedCapture } from './options.ts';
+import { printPdf } from './pdf.ts';
 import { addStyles, drawFinalFrame, scrollThrough, waitForAssets, waitForCondition } from './ready.ts';
 import { applyRequestRules, isPrivateHost } from './security.ts';
 
 export interface CaptureResult {
   buffer: Buffer;
-  type: ImageType;
-  /** Image size in pixels: the captured area multiplied by `scale`. */
+  type: CaptureType;
+  /** Image size in pixels: the captured area multiplied by `scale`. For a PDF, the paper size in CSS pixels. */
   width: number;
   height: number;
+  /** Number of pages. Only for a PDF. */
+  pages?: number;
   /** HTTP status of the page. Error pages are captured too, so check this. Undefined for HTML input. */
   status?: number;
   /** Address after redirects. Undefined for HTML input. */
@@ -25,7 +28,10 @@ export interface CaptureResult {
  * Longest image side Chromium captures correctly. Past 16384 pixels it repeats the start of the
  * page without any error. WebP itself stops at 16383.
  */
-const maxSide = (type: ImageType): number => (type === 'webp' ? 16383 : 16384);
+const maxSide = (type: CaptureType): number => (type === 'webp' ? 16383 : 16384);
+
+/** A PDF has no such limit. This one, about 110 A4 pages in the default window, only stops endless feeds. */
+const MAX_PDF_SCROLL = 200_000;
 
 export async function runCapture(
   browser: Browser, options: ResolvedCapture, blockPrivateNetwork: boolean,
@@ -73,6 +79,7 @@ async function captureInContext(
   }
   const rules = await applyRequestRules(context, options);
   const page = await context.newPage();
+  if (type === 'pdf') await page.emulateMedia({ media: options.media });
 
   const steps = async (): Promise<CaptureResult> => {
     setStep('loading the page');
@@ -92,13 +99,21 @@ async function captureInContext(
       await page.locator(selector).first().waitFor({ state: 'visible' });
       await page.locator(selector).first().scrollIntoViewIfNeeded();
     }
-    if (fullPage || clip) {
+    if (fullPage || clip || type === 'pdf') {
       setStep('scrolling through the page');
-      await scrollThrough(page, maxSide(type) / options.scale);
+      await scrollThrough(page, type === 'pdf' ? MAX_PDF_SCROLL : maxSide(type) / options.scale);
     }
     if (waitUntil !== 'domcontentloaded') {
       setStep('waiting for images and fonts');
       await waitForAssets(page, options);
+    }
+
+    const answer = response ? { status: response.status(), url: page.url() } : {};
+    if (type === 'pdf') {
+      setStep('writing the PDF');
+      const pdf = await printPdf(page, options);
+      await rules.settle();
+      return { ...pdf, type, ...answer };
     }
 
     setStep('taking the screenshot');
@@ -112,10 +127,7 @@ async function captureInContext(
       // `clip` is measured from the top of the page, which Playwright only does together with fullPage.
       : await page.screenshot({ ...shot, fullPage: Boolean(fullPage || clip), clip });
     await rules.settle();
-    return {
-      buffer, type, ...imageSize(buffer, type),
-      ...(response && { status: response.status(), url: page.url() }),
-    };
+    return { buffer, type, ...imageSize(buffer, type), ...answer };
   };
   return Promise.race([steps(), rules.violated]);
 }

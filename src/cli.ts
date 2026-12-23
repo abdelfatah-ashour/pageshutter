@@ -3,13 +3,13 @@ import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { capture } from './browser.ts';
 import { InvalidOptionsError } from './errors.ts';
-import type { CaptureOptions, ImageType } from './options.ts';
+import type { CaptureOptions, CaptureType } from './options.ts';
 
 const HELP = `Usage: pageshutter <url> -o <file> [options]
 
 Output
-  -o, --output <file>       Image to write (.png, .jpg, .jpeg or .webp)
-      --type <type>         png, jpeg or webp, if the file name does not say
+  -o, --output <file>       File to write (.png, .jpg, .jpeg, .webp or .pdf)
+      --type <type>         png, jpeg, webp or pdf, if the file name does not say
       --quality <0-100>     For jpeg and webp
       --omit-background     Keep transparent backgrounds
 
@@ -19,6 +19,12 @@ Area
       --scale <n>           Output pixels per CSS pixel (default 1)
       --full-page           Capture the whole page
       --selector <css>      Capture one element
+
+PDF
+      --format <size>       Paper size: A0 to A6, Letter, Legal, Tabloid or Ledger (default A4)
+      --landscape           Turn the paper on its side
+      --margin <length>     Blank edge of every page, such as 1cm, 0.5in or 20px (default 0)
+      --media <type>        screen or print styles (default screen)
 
 Page
       --wait-until <event>  load, domcontentloaded or networkidle (default load)
@@ -66,6 +72,7 @@ function parse(args: string[]) {
         dark: { type: 'boolean' }, hide: { type: 'string', multiple: true }, css: { type: 'string' },
         header: { type: 'string', multiple: true }, 'block-private-network': { type: 'boolean' },
         'executable-path': { type: 'string' }, 'no-sandbox': { type: 'boolean' },
+        format: { type: 'string' }, landscape: { type: 'boolean' }, margin: { type: 'string' }, media: { type: 'string' },
         help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' },
       },
     });
@@ -86,19 +93,23 @@ async function main(): Promise<void> {
   if (input.trimStart().startsWith('<')) {
     throw new InvalidOptionsError('That looks like HTML, but the command line only captures URLs. To capture HTML, call capture() from code.');
   }
-  if (!v.output) throw new InvalidOptionsError('Say where to write the image with -o <file>.');
+  if (!v.output) throw new InvalidOptionsError('Say where to write the file with -o <file>.');
 
   const waitFor = v['wait-for'];
   const url = /^[a-z][a-z\d+.-]*:\/\//i.test(input) ? input : `https://${input}`;
   const result = await capture({ url }, {
     path: v.output,
-    type: v.type as ImageType | undefined,
+    type: v.type as CaptureType | undefined,
     quality: number(v.quality, 'quality'),
     omitBackground: v['omit-background'],
     viewport: { width: number(v.width, 'width') ?? 1280, height: number(v.height, 'height') ?? 800 },
     scale: number(v.scale, 'scale'),
     fullPage: v['full-page'],
     selector: v.selector,
+    format: v.format as CaptureOptions['format'],
+    landscape: v.landscape,
+    margin: v.margin,
+    media: v.media as CaptureOptions['media'],
     waitUntil: v['wait-until'] as CaptureOptions['waitUntil'],
     waitFor: waitFor !== undefined && /^\d+$/.test(waitFor) ? Number(waitFor) : waitFor,
     timeout: number(v.timeout, 'timeout'),
@@ -113,7 +124,8 @@ async function main(): Promise<void> {
   if (result.status !== undefined && result.status >= 400) {
     process.stderr.write(`Warning: the page answered with HTTP ${result.status}.\n`);
   }
-  process.stdout.write(`${v.output} (${result.width}x${result.height}, ${Math.ceil(result.buffer.length / 1024)} KB)\n`);
+  const size = result.pages ? `${result.pages} page${result.pages === 1 ? '' : 's'}` : `${result.width}x${result.height}`;
+  process.stdout.write(`${v.output} (${size}, ${Math.ceil(result.buffer.length / 1024)} KB)\n`);
 }
 
 main().catch((error: unknown) => {

@@ -11,7 +11,7 @@ describe('resolveCapture', () => {
     });
   });
 
-  test.each([['a.png', 'png'], ['a.JPG', 'jpeg'], ['a.jpeg', 'jpeg'], ['a.webp', 'webp']])('takes the type from %s', (path, type) => {
+  test.each([['a.png', 'png'], ['a.JPG', 'jpeg'], ['a.jpeg', 'jpeg'], ['a.webp', 'webp'], ['a.PDF', 'pdf']])('takes the type from %s', (path, type) => {
     expect(resolveCapture(URL_, { path }).type).toBe(type);
   });
 
@@ -43,6 +43,20 @@ describe('resolveCapture', () => {
     ['selector with fullPage', URL_, { selector: 'p', fullPage: true }],
     ['an empty clip', URL_, { clip: { x: 0, y: 0, width: 0, height: 5 } }],
     ['a NaN timeout', URL_, { timeout: Number.NaN }],
+    ['pdf quality', URL_, { type: 'pdf', quality: 50 }],
+    ['a transparent pdf', URL_, { type: 'pdf', omitBackground: true }],
+    ['a pdf of one element', URL_, { type: 'pdf', selector: 'p' }],
+    ['a clipped pdf', URL_, { type: 'pdf', clip: { x: 0, y: 0, width: 5, height: 5 } }],
+    ['an unknown paper size', URL_, { type: 'pdf', format: 'A9' as 'A4' }],
+    ['an unknown media type', URL_, { type: 'pdf', media: 'tv' as 'print' }],
+    ['a margin in an unknown unit', URL_, { type: 'pdf', margin: '2em' }],
+    ['a negative margin', URL_, { type: 'pdf', margin: { top: -1 } }],
+    ['margins that cover the whole paper', URL_, { type: 'pdf', margin: '11cm' }],
+    ['a window too wide to fit the paper', URL_, { type: 'pdf', viewport: { width: 8000, height: 800 } }],
+    ['a paper size for an image', URL_, { format: 'A4' }],
+    ['landscape for an image', URL_, { landscape: true }],
+    ['a margin for an image', URL_, { margin: 10 }],
+    ['print styles for an image', URL_, { media: 'print' }],
     ['headers for HTML', { html: '' }, { headers: { a: 'b' } }],
     ['headers for an HTML string', '<p>x', { headers: { a: 'b' } }],
     ['a cookie without domain for HTML', { html: '' }, { cookies: [{ name: 'a', value: 'b' }] }],

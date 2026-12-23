@@ -1,7 +1,7 @@
 {
   "name": "@luffyts/pageshutter",
   "version": "1.0.1",
-  "description": "Take website screenshots and convert HTML to an image in Node.js. Captures a URL or HTML as PNG, JPEG or WebP with headless Chromium, from code or the CLI.",
+  "description": "Take website screenshots and convert HTML to an image or PDF in Node.js. Captures a URL or HTML as PNG, JPEG, WebP or PDF with headless Chromium, from code or the CLI.",
   "keywords": [
     "screenshot",
     "website-screenshot",
@@ -12,8 +12,10 @@
     "html-to-png",
     "html-to-jpeg",
     "html-to-webp",
+    "html-to-pdf",
     "url-to-image",
     "url-to-png",
+    "url-to-pdf",
     "webshot",
     "capture",
     "og-image",
@@ -24,6 +26,7 @@
     "png",
     "jpeg",
     "webp",
+    "pdf",
     "cli",
     "nodejs",
     "typescript"
@@ -58,6 +61,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
+    "pdfjs-dist": "^6.5.438",
     "publint": "^0.3.25",
     "tsdown": "^0.23.11",
     "typescript": "^7.1.2",

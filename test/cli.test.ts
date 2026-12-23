@@ -3,7 +3,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
-import { startFixture, type Fixture } from './helpers.ts';
+import { RED, startFixture, type Fixture } from './helpers.ts';
+import { readPdf } from './read-pdf.ts';
 
 let site: Fixture;
 let dir: string;
@@ -35,6 +36,18 @@ test('captures to a file', async () => {
   expect(result).toMatchObject({ code: 0, err: '' });
   expect(result.out).toContain('600x2000');
   expect((await readFile(file)).subarray(0, 3).toString('hex')).toBe('ffd8ff');
+});
+
+test('exports a PDF', async () => {
+  const file = join(dir, 'page.pdf');
+  const result = await cli(`${site.url}/print-styles`, '-o', file, '--format', 'Letter', '--landscape', '--margin', '1in', '--media', 'print');
+  expect(result).toMatchObject({ code: 0, err: '' });
+  expect(result.out).toMatch(/page\.pdf \(1 page, \d+ KB\)/);
+  const pdf = await readPdf(await readFile(file));
+  expect(await pdf.paper(1)).toEqual([279, 216]);
+  const pixel = await pdf.draw(1, 1056);
+  expect(pixel(110, 110)).toEqual(RED); // The print styles make it red.
+  expect(pixel(80, 110)).not.toEqual(RED);
 });
 
 test('warns about an error status', async () => {

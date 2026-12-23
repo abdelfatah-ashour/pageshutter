@@ -7,5 +7,5 @@ export {
 } from './errors.ts';
 export type { CaptureErrorCode } from './errors.ts';
 export type {
-  BrowserOptions, CaptureCookie, CaptureInput, CaptureOptions, CapturerOptions, Clip, ImageType,
+  BrowserOptions, CaptureCookie, CaptureInput, CaptureOptions, CaptureType, CapturerOptions, Clip, ImageType, Length, PaperFormat,
 } from './options.ts';

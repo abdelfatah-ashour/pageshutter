@@ -126,7 +126,7 @@ export async function createCapturer(options?: CapturerOptions): Promise<Capture
   return capturer;
 }
 
-/** Captures one image, starting and closing a browser for it. */
+/** Makes one capture, starting and closing a browser for it. */
 export async function capture(input: CaptureInput, options: CaptureOptions & BrowserOptions = {}): Promise<CaptureResult> {
   resolveCapture(input, options); // Report bad options before paying for a browser start.
   const capturer = new Capturer({ ...options, concurrency: 1 });

@@ -1,6 +1,7 @@
 import http, { type IncomingMessage } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { inflateSync } from 'node:zlib';
+import { allElements } from './all-elements.ts';
 
 const SVG = (colour: string): string =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect width="100" height="100" fill="${colour}"/></svg>`;
@@ -16,6 +17,16 @@ const PAGES: Record<string, string> = {
   '/late-content': '<body style="margin:0"><script>setTimeout(()=>{document.body.innerHTML=\'<div id="done" style="height:800px;background:#0f0">ok</div>\'},300)</script>',
   '/banner': '<body style="margin:0;background:#0f0"><div class="cookie" style="position:fixed;inset:0;background:#f00"></div>',
   '/scheme': '<style>body{margin:0;background:#fff}@media(prefers-color-scheme:dark){body{background:#000}}</style>',
+  '/print-styles': '<style>body{margin:0;background:#0f0}@media print{body{background:#f00}}</style>',
+  // Says which breakpoint applies, and has a 640px wide box, which is half of the default viewport.
+  '/responsive': `<style>body{margin:0}p::after{content:'phone'}@media(min-width:600px){p::after{content:'tablet'}}
+    @media(min-width:1280px){p::after{content:'desktop'}}div{width:640px;height:100px;background:#00f}</style><div></div><p>`,
+  // The box is 1000px from the top, and the page is 3000px tall.
+  '/long': '<body style="margin:0;height:3000px;background:#0f0"><div style="position:absolute;top:1000px;width:100%;height:100px;background:#00f"></div>',
+  // A header and a cookie bar that stay in place while the page scrolls, over 100 numbered lines of 50px each.
+  '/fixed': `<style>body{margin:0;position:relative}#in{padding:0 200px}.bar{position:fixed;left:0;right:0;height:60px;background:#f00}p{margin:0;height:50px}</style>
+    <div id="in"><div class="bar" style="top:0">HEADER</div><div class="bar" style="bottom:0;background:#00f">COOKIES</div></div><div style="height:60px"></div>
+    <script>for(let i=1;i<=100;i++)document.write('<p>line'+i+'</p>')</script>`,
   '/animated': '<style>body{margin:0}@keyframes a{from{background:#f00}to{background:#0f0}}div{height:800px;animation:a 60s forwards}</style><div></div>',
   // 50px bands whose colour encodes their position, so repeated or missing parts are easy to spot.
   '/tall': `<body style="margin:0"><script>const n=new URLSearchParams(location.search).get('h')/50;for(let i=0;i<n;i++){
@@ -46,10 +57,13 @@ export async function startFixture(): Promise<Fixture> {
       res.setHeader('content-security-policy', "default-src 'none'; style-src 'none'");
       return void res.writeHead(200, { 'content-type': 'text/html' }).end('<body><p>csp</p>');
     }
+    if (url.pathname === '/all-elements') {
+      return void res.writeHead(200, { 'content-type': 'text/html' }).end(allElements(Number(url.searchParams.get('pages'))));
+    }
     const page = PAGES[url.pathname]?.replaceAll('PORT', String(port));
     res.writeHead(page ? 200 : 404, { 'content-type': 'text/html' }).end(page ?? '<body style="background:#f00">Not found');
   });
-  await new Promise<void>((resolve) => server.listen(0, resolve));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   return {
     url: `http://127.0.0.1:${port}`, port, requests,
