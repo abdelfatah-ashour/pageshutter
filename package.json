@@ -1,6 +1,6 @@
 {
-  "name": "@luffyts/pageshutter",
-  "version": "1.0.1",
+  "name": "pageshutter",
+  "version": "1.0.2",
   "description": "Take website screenshots and convert HTML to an image in Node.js. Captures a URL or HTML as PNG, JPEG or WebP with headless Chromium, from code or the CLI.",
   "keywords": [
     "screenshot",
